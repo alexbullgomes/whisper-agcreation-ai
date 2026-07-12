@@ -41,8 +41,30 @@ actor TranscriptionEngine {
 
     /// Transcribes 16 kHz mono Float32 samples. `languageCode` nil = auto-detect.
     func transcribe(_ samples: [Float], languageCode: String?) async throws -> String {
+        let results = try await run(samples, languageCode: languageCode)
+        return results.map(\.text)
+            .joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    struct Segment: Sendable, Equatable {
+        let start: TimeInterval
+        let text: String
+    }
+
+    /// Like `transcribe`, but keeps per-segment start times for timestamped notes.
+    func transcribeWithSegments(_ samples: [Float], languageCode: String?) async throws -> [Segment] {
+        let results = try await run(samples, languageCode: languageCode)
+        return results.flatMap(\.segments).compactMap { segment in
+            let text = Self.stripSpecialTokens(segment.text)
+            guard !text.isEmpty else { return nil }
+            return Segment(start: TimeInterval(segment.start), text: text)
+        }
+    }
+
+    private func run(_ samples: [Float], languageCode: String?) async throws -> [TranscriptionResult] {
         guard let whisperKit else { throw EngineError.modelNotLoaded }
-        guard samples.count >= WhisperKit.sampleRate else { return "" }
+        guard samples.count >= WhisperKit.sampleRate else { return [] }
 
         var options = DecodingOptions()
         options.task = .transcribe
@@ -50,9 +72,12 @@ actor TranscriptionEngine {
         options.temperature = 0
         options.chunkingStrategy = .vad
 
-        let results = try await whisperKit.transcribe(audioArray: samples, decodeOptions: options)
-        return results.map(\.text)
-            .joined(separator: " ")
+        return try await whisperKit.transcribe(audioArray: samples, decodeOptions: options)
+    }
+
+    // Segment text may carry markers like <|0.00|> or <|pt|>.
+    private static func stripSpecialTokens(_ text: String) -> String {
+        text.replacing(/<\|[^|]*\|>/, with: "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

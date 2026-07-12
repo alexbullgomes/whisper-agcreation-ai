@@ -38,6 +38,20 @@ final class NotesStoreTests: XCTestCase {
         XCTAssertTrue(doc.contains("Texto de teste."))
     }
 
+    func testTimestampBlocksAndHMS() {
+        XCTAssertEqual(MarkdownFormatter.hms(12), "00:00:12")
+        XCTAssertEqual(MarkdownFormatter.hms(3723.9), "01:02:03")
+        let blocks = MarkdownFormatter.timestampBlocks([(0, "Olá."), (12.4, "Tudo bem?")])
+        XCTAssertEqual(blocks, "**[00:00:00]** Olá.\n\n**[00:00:12]** Tudo bem?")
+    }
+
+    func testArquivoFilename() {
+        XCTAssertEqual(
+            MarkdownFormatter.filename(date: referenceDate, type: .arquivo),
+            "2026-07-11-1432-arquivo.md"
+        )
+    }
+
     func testDurationFormatting() {
         XCTAssertEqual(MarkdownFormatter.durationString(.seconds(14)), "0m14s")
         XCTAssertEqual(MarkdownFormatter.durationString(.seconds(32 * 60 + 14)), "32m14s")

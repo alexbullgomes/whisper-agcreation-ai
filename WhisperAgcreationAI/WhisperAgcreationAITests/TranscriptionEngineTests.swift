@@ -52,10 +52,25 @@ final class TranscriptionEngineTests: XCTestCase {
         let engine = TranscriptionEngine()
         try await engine.loadModel(at: modelFolder)
         let text = try await engine.transcribe(samples, languageCode: "pt")
+        let segments = try await engine.transcribeWithSegments(samples, languageCode: "pt")
         await engine.unloadModel()
 
         // Fixture says: "Olá, isto é um teste de transcrição local no meu Mac."
         XCTAssertTrue(text.lowercased().contains("transcri"), "Unexpected transcription: \(text)")
+        XCTAssertFalse(segments.isEmpty)
+        XCTAssertGreaterThanOrEqual(segments[0].start, 0)
+        XCTAssertFalse(segments[0].text.contains("<|"), "Special tokens leaked: \(segments[0].text)")
+    }
+
+    func testMediaFileLoaderDecodesFixture() async throws {
+        let fixtureURL = try XCTUnwrap(
+            Bundle(for: Self.self).url(forResource: "transcription-fixture-ptbr", withExtension: "wav")
+        )
+        let samples = try await MediaFileLoader.loadSamples(from: fixtureURL)
+        // ~4.7 s at 16 kHz, with real signal energy.
+        XCTAssertGreaterThan(samples.count, 70_000)
+        XCTAssertLessThan(samples.count, 90_000)
+        XCTAssertGreaterThan(samples.map(abs).max() ?? 0, 0.01)
     }
 
     @MainActor

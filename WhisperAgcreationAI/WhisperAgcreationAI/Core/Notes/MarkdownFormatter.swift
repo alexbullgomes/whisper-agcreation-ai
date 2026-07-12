@@ -1,13 +1,14 @@
 import Foundation
 
 nonisolated enum NoteType: String {
-    case reuniao, nota, ditado
+    case reuniao, nota, ditado, arquivo
 
     var title: String {
         switch self {
         case .reuniao: "Reunião"
         case .nota: "Nota"
         case .ditado: "Ditado"
+        case .arquivo: "Transcrição"
         }
     }
 }
@@ -39,6 +40,18 @@ nonisolated enum MarkdownFormatter {
         \(transcript)
 
         """
+    }
+
+    /// `**[HH:MM:SS]** texto` blocks (§7), one per speech segment.
+    static func timestampBlocks(_ segments: [(start: TimeInterval, text: String)]) -> String {
+        segments
+            .map { "**[\(hms($0.start))]** \($0.text)" }
+            .joined(separator: "\n\n")
+    }
+
+    static func hms(_ time: TimeInterval) -> String {
+        let total = max(0, Int(time))
+        return String(format: "%02d:%02d:%02d", total / 3600, total / 60 % 60, total % 60)
     }
 
     static func durationString(_ duration: Duration) -> String {
