@@ -1,0 +1,12 @@
+# Xcode
+DerivedData/
+xcuserdata/
+*.xcuserstate
+build/
+
+# Modelos Whisper (nunca commitar)
+*.mlmodelc
+Models/
+
+# macOS
+.DS_Store
