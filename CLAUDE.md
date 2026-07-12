@@ -169,13 +169,14 @@ Notas rápidas dispensam timestamps (só frontmatter + texto).
 
 ### Fase 3 — Notas e ditado
 - [ ] `NotesStore` + `MarkdownFormatter` (Modo 3 completo)
-- [ ] `HotkeyManager` + `TextInjector` (Modo 2 completo, permissão de Acessibilidade)
+- [x] `HotkeyManager` + `TextInjector` + `RecordingPill` (Modo 2 completo, permissão de Acessibilidade) — antecipado na Fase 2
 - **Pronto quando:** hotkey → falar → texto colado em qualquer app; nota → `.md` na pasta.
 
-### Fase 4 — Reuniões
+### Fase 4 — Reuniões e arquivos
 - [ ] `SystemAudioService` (ScreenCaptureKit) + `AudioMixer`
 - [ ] Gravação longa com streaming + timestamps + salvamento
-- **Pronto quando:** call de 30 min do Meet transcrita com todas as vozes.
+- [ ] Transcrever arquivo local de áudio/vídeo (qualquer formato AVFoundation: mp3, m4a, wav, mp4, mov…) → `.md` com timestamps
+- **Pronto quando:** call de 30 min do Meet transcrita com todas as vozes; arquivo importado vira `.md`.
 
 ### Fase 5 — Polimento
 - [ ] Settings completo (pasta, modelo, hotkeys, idioma)
