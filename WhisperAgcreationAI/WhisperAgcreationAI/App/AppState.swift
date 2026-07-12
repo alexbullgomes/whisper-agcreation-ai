@@ -23,6 +23,7 @@ final class AppState {
     let modelManager: ModelManager
     private let engine: TranscriptionEngine
     private let mic: MicCaptureService
+    private var hotkeyManager: HotkeyManager?
     private let logger = Logger(subsystem: "com.agcreation.whisperai", category: "AppState")
 
     private var captureTask: Task<Void, Never>?
@@ -30,6 +31,7 @@ final class AppState {
     private var isTranscribing = false
     private var isModelReadyForUse = false
     private var lastTranscribedCount = 0
+    private var injectOnFinish = false
 
     var isRecording: Bool {
         mode == .recordingMeeting || mode == .dictating
@@ -43,17 +45,42 @@ final class AppState {
         self.modelManager = modelManager
         self.engine = engine
         self.mic = mic
+        self.hotkeyManager = HotkeyManager(
+            onToggleDictation: { [weak self] in self?.toggleDictationFromHotkey() },
+            onCancelDictation: { [weak self] in self?.cancelDictation() }
+        )
     }
 
+    // MARK: - Entry points
+
+    /// Popover button: transcript stays in the panel.
     func toggleDictation() {
         if mode == .dictating {
             stopLiveTranscription()
         } else {
-            startLiveTranscription()
+            startLiveTranscription(injectOnFinish: false)
         }
     }
 
-    func startLiveTranscription() {
+    /// Global hotkey (⌘M): on finish, pastes the text into the frontmost app.
+    func toggleDictationFromHotkey() {
+        if mode == .dictating {
+            stopLiveTranscription()
+        } else {
+            startLiveTranscription(injectOnFinish: true)
+        }
+    }
+
+    /// Esc while dictating: stops without pasting anywhere.
+    func cancelDictation() {
+        guard mode == .dictating else { return }
+        injectOnFinish = false
+        stopLiveTranscription()
+    }
+
+    // MARK: - Recording pipeline
+
+    private func startLiveTranscription(injectOnFinish: Bool) {
         guard mode == .idle else { return }
         guard case let .ready(modelFolder) = modelManager.state else {
             errorMessage = String(localized: "Baixe o modelo antes de transcrever.")
@@ -65,7 +92,9 @@ final class AppState {
         audioBuffer = []
         lastTranscribedCount = 0
         isModelReadyForUse = false
+        self.injectOnFinish = injectOnFinish
         mode = .dictating
+        hotkeyManager?.setDictationActive(true)
 
         captureTask = Task {
             do {
@@ -92,6 +121,7 @@ final class AppState {
     func stopLiveTranscription() {
         guard mode == .dictating else { return }
         mode = .processing
+        hotkeyManager?.setDictationActive(false)
         Task {
             await mic.stop()
             captureTask?.cancel()
@@ -99,6 +129,10 @@ final class AppState {
             audioLevel = 0
             recordingStartedAt = nil
             await finalTranscription()
+            if injectOnFinish {
+                injectOnFinish = false
+                deliverTranscriptToActiveApp()
+            }
             mode = .idle
         }
     }
@@ -121,17 +155,20 @@ final class AppState {
         }
     }
 
-    // Re-transcribes the accumulated buffer every ~2 s of new audio (one pass in flight).
+    // First partial after ~1 s of speech, then every ~2 s (one pass in flight).
     private func transcribeIfNeeded() {
-        let twoSeconds = Int(MicCaptureService.sampleRate) * 2
+        let sampleRate = Int(MicCaptureService.sampleRate)
+        let threshold = transcript.isEmpty ? sampleRate : sampleRate * 2
         guard isModelReadyForUse, !isTranscribing,
-              audioBuffer.count - lastTranscribedCount >= twoSeconds else { return }
+              audioBuffer.count - lastTranscribedCount >= threshold else { return }
         isTranscribing = true
         lastTranscribedCount = audioBuffer.count
         let samples = audioBuffer
         Task {
+            let started = Date()
             do {
                 let text = try await engine.transcribe(samples, languageCode: whisperLanguage)
+                logger.info("Streaming pass: \(samples.count / sampleRate)s audio in \(Date().timeIntervalSince(started), format: .fixed(precision: 2))s, \(text.count) chars")
                 if !text.isEmpty, mode == .dictating {
                     transcript = text
                 }
@@ -165,12 +202,24 @@ final class AppState {
         }
     }
 
+    private func deliverTranscriptToActiveApp() {
+        guard !transcript.isEmpty else { return }
+        if TextInjector.inject(transcript) {
+            infoMessage = String(localized: "Texto colado no app ativo.")
+        } else {
+            TextInjector.requestAccessibilityPermission()
+            errorMessage = String(localized: "Sem permissão de Acessibilidade — o texto ficou no clipboard (⌘V para colar). Habilite em Ajustes → Privacidade e Segurança → Acessibilidade.")
+        }
+    }
+
     private func cleanupCapture() async {
         await mic.stop()
         captureTask = nil
+        hotkeyManager?.setDictationActive(false)
         mode = .idle
         audioLevel = 0
         recordingStartedAt = nil
+        injectOnFinish = false
     }
 
     private var whisperLanguage: String? {

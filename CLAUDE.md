@@ -92,7 +92,7 @@ WhisperAgcreationAI/
 Botão no popover (ou hotkey) → `AudioMixer` captura **mic + áudio do sistema** (todos os participantes de Zoom/Meet/Teams) → transcrição em streaming no popover → ao parar, salva `.md` com timestamps por bloco de fala. Resumo por IA fica **fora do app** (o `.md` é levado ao Claude manualmente).
 
 ### Modo 2 — Ditado global
-Hotkey (padrão `⌥ + Espaço`, configurável) → pill Liquid Glass indica escuta → parar → transcreve → `TextInjector` cola no campo ativo: salva clipboard, injeta texto, simula ⌘V, restaura clipboard (~200ms). Requer permissão de Acessibilidade.
+Hotkey (padrão `⌘ + M`, configurável; `Esc` cancela durante a gravação) → pill Liquid Glass indica escuta → parar → transcreve → `TextInjector` cola no campo ativo: salva clipboard, injeta texto, simula ⌘V, restaura clipboard (~200ms). Requer permissão de Acessibilidade.
 
 ### Modo 3 — Nota rápida (segundo cérebro)
 Hotkey (padrão `⌥⇧ + N`) → grava, transcreve e salva `.md` direto na pasta — sem UI. Feedback: som sutil + ícone da menu bar.

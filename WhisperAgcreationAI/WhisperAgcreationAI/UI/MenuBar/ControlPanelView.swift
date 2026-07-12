@@ -44,7 +44,7 @@ struct ControlPanelView: View {
             modeButton(
                 systemImage: appState.mode == .dictating ? "stop.fill" : "mic.fill",
                 title: String(localized: "Ditado"),
-                hotkey: "⌥ Espaço",
+                hotkey: "⌘M · Esc para",
                 isActive: appState.mode == .dictating
             ) {
                 appState.toggleDictation()
