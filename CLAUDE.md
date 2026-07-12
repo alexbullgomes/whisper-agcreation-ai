@@ -163,8 +163,8 @@ Notas rápidas dispensam timestamps (só frontmatter + texto).
 - **Pronto quando:** app abre, popover fiel à referência, zero funcionalidade. Commit inicial.
 
 ### Fase 2 — Transcrição core
-- [ ] WhisperKit integrado + `ModelManager` (download do large-v3-turbo com progresso)
-- [ ] `MicCaptureService` + streaming aparecendo no popover
+- [x] WhisperKit integrado + `ModelManager` (download do large-v3-turbo com progresso)
+- [x] `MicCaptureService` + streaming aparecendo no popover
 - **Pronto quando:** falar no mic e ver texto em tempo real.
 
 ### Fase 3 — Notas e ditado

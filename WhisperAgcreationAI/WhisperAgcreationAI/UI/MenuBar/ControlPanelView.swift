@@ -9,16 +9,11 @@ struct ControlPanelView: View {
                 meetingCard
                 modeButtons
                 if appState.mode == .dictating || appState.mode == .processing || !appState.transcript.isEmpty {
-                    transcriptCard
+                    TranscriptCard()
                 }
                 AudioLevelBar(level: appState.audioLevel)
                 statusCard
-                if let error = appState.errorMessage {
-                    Text(error)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+                messages
                 settingsPill
             }
         }
@@ -32,18 +27,13 @@ struct ControlPanelView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(String(localized: "Gravar Reunião"))
                         .font(.headline)
-                    Text(appState.meetingElapsed.formatted(.time(pattern: .minuteSecond)))
+                    Text(Duration.zero.formatted(.time(pattern: .minuteSecond)))
                         .font(.title3.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                GlassButton(
-                    shape: .circle,
-                    systemImage: appState.mode == .recordingMeeting ? "stop.fill" : "record.circle",
-                    tint: .red
-                ) {
-                    // Fase 4 — captura de reunião (mic + sistema); por ora só demonstra o estado
-                    appState.mode = appState.mode == .recordingMeeting ? .idle : .recordingMeeting
+                GlassButton(shape: .circle, systemImage: "record.circle", tint: .red) {
+                    appState.infoMessage = String(localized: "Gravação de reuniões (mic + áudio do sistema) chega na Fase 4.")
                 }
             }
         }
@@ -65,7 +55,7 @@ struct ControlPanelView: View {
                 hotkey: "⌥⇧ N",
                 isActive: false
             ) {
-                appState.errorMessage = String(localized: "Nota rápida chega na Fase 3.")
+                appState.infoMessage = String(localized: "Nota rápida (fala → .md na pasta) chega na Fase 3.")
             }
         }
     }
@@ -91,29 +81,6 @@ struct ControlPanelView: View {
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
-    }
-
-    private var transcriptCard: some View {
-        GlassCard {
-            ScrollView {
-                Text(transcriptText)
-                    .font(.callout)
-                    .foregroundStyle(appState.transcript.isEmpty ? .secondary : .primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
-            }
-            .frame(maxHeight: 120)
-        }
-    }
-
-    private var transcriptText: String {
-        if !appState.transcript.isEmpty {
-            appState.transcript
-        } else if appState.mode == .processing {
-            String(localized: "Transcrevendo…")
-        } else {
-            String(localized: "Ouvindo…")
-        }
     }
 
     private var statusCard: some View {
@@ -163,6 +130,22 @@ struct ControlPanelView: View {
         }
     }
 
+    @ViewBuilder
+    private var messages: some View {
+        if let error = appState.errorMessage {
+            Text(error)
+                .font(.caption)
+                .foregroundStyle(.red)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        if let info = appState.infoMessage {
+            Text(info)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
     private var languageName: String {
         switch appState.languageCode {
         case "pt": String(localized: "Português")
@@ -177,7 +160,7 @@ struct ControlPanelView: View {
             systemImage: "gearshape.fill",
             title: String(localized: "Configurações")
         ) {
-            // Fase 5 — SettingsView (roadmap §12)
+            appState.infoMessage = String(localized: "Ajustes (pasta de notas, modelo, atalhos, idioma) chegam na Fase 5.")
         }
     }
 }

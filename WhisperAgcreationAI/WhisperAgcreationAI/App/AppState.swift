@@ -13,10 +13,12 @@ final class AppState {
 
     var mode: Mode = .idle
     var audioLevel: Double = 0
-    var meetingElapsed: Duration = .zero
     var transcript: String = ""
     var errorMessage: String?
+    var infoMessage: String?
     var languageCode: String = "auto"
+    var isModelLoading = false
+    var recordingStartedAt: Date?
 
     let modelManager: ModelManager
     private let engine: TranscriptionEngine
@@ -26,6 +28,7 @@ final class AppState {
     private var captureTask: Task<Void, Never>?
     private var audioBuffer: [Float] = []
     private var isTranscribing = false
+    private var isModelReadyForUse = false
     private var lastTranscribedCount = 0
 
     var isRecording: Bool {
@@ -57,9 +60,11 @@ final class AppState {
             return
         }
         errorMessage = nil
+        infoMessage = nil
         transcript = ""
         audioBuffer = []
         lastTranscribedCount = 0
+        isModelReadyForUse = false
         mode = .dictating
 
         captureTask = Task {
@@ -67,8 +72,10 @@ final class AppState {
                 guard await MicCaptureService.requestPermission() else {
                     throw MicCaptureService.CaptureError.permissionDenied
                 }
-                try await engine.loadModel(at: modelFolder)
+                // Mic starts first so the meter reacts immediately; the model loads in parallel.
                 let stream = try await mic.start()
+                recordingStartedAt = Date()
+                loadModelInBackground(from: modelFolder)
                 for await chunk in stream {
                     audioBuffer.append(contentsOf: chunk.samples)
                     audioLevel = Double(chunk.level)
@@ -77,9 +84,7 @@ final class AppState {
             } catch {
                 logger.error("Live transcription failed: \(error.localizedDescription)")
                 errorMessage = error.localizedDescription
-                await mic.stop()
-                mode = .idle
-                audioLevel = 0
+                await cleanupCapture()
             }
         }
     }
@@ -92,15 +97,35 @@ final class AppState {
             captureTask?.cancel()
             captureTask = nil
             audioLevel = 0
+            recordingStartedAt = nil
             await finalTranscription()
             mode = .idle
+        }
+    }
+
+    private func loadModelInBackground(from folder: URL) {
+        guard !isModelLoading, !isModelReadyForUse else { return }
+        isModelLoading = true
+        Task {
+            do {
+                try await engine.loadModel(at: folder)
+                isModelReadyForUse = true
+            } catch {
+                logger.error("Model load failed: \(error.localizedDescription)")
+                errorMessage = error.localizedDescription
+                if mode == .dictating {
+                    stopLiveTranscription()
+                }
+            }
+            isModelLoading = false
         }
     }
 
     // Re-transcribes the accumulated buffer every ~2 s of new audio (one pass in flight).
     private func transcribeIfNeeded() {
         let twoSeconds = Int(MicCaptureService.sampleRate) * 2
-        guard !isTranscribing, audioBuffer.count - lastTranscribedCount >= twoSeconds else { return }
+        guard isModelReadyForUse, !isTranscribing,
+              audioBuffer.count - lastTranscribedCount >= twoSeconds else { return }
         isTranscribing = true
         lastTranscribedCount = audioBuffer.count
         let samples = audioBuffer
@@ -119,7 +144,16 @@ final class AppState {
 
     private func finalTranscription() async {
         let samples = audioBuffer
-        guard samples.count > Int(MicCaptureService.sampleRate) / 2 else { return }
+        guard samples.count > Int(MicCaptureService.sampleRate) / 2 else {
+            if transcript.isEmpty {
+                infoMessage = String(localized: "Gravação curta demais — fale por pelo menos 1 segundo.")
+            }
+            return
+        }
+        // Waits for a pending model load instead of failing on a quick start/stop.
+        for _ in 0..<120 where !isModelReadyForUse {
+            try? await Task.sleep(for: .milliseconds(500))
+        }
         do {
             let text = try await engine.transcribe(samples, languageCode: whisperLanguage)
             if !text.isEmpty {
@@ -129,6 +163,14 @@ final class AppState {
             logger.error("Final transcription failed: \(error.localizedDescription)")
             errorMessage = error.localizedDescription
         }
+    }
+
+    private func cleanupCapture() async {
+        await mic.stop()
+        captureTask = nil
+        mode = .idle
+        audioLevel = 0
+        recordingStartedAt = nil
     }
 
     private var whisperLanguage: String? {

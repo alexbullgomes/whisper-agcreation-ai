@@ -1,3 +1,4 @@
+import AVFAudio
 import XCTest
 @testable import WhisperAgcreationAI
 
@@ -26,6 +27,35 @@ final class TranscriptionEngineTests: XCTestCase {
         } catch {
             XCTFail("Unexpected error: \(error)")
         }
+    }
+
+    // End-to-end: real model (skipped if not downloaded) transcribing a synthesized PT-BR fixture.
+    func testTranscribesFixtureWithCachedModel() async throws {
+        let modelFolder = FileManager.default
+            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appending(path: "WhisperAgcreationAI/Models/models/argmaxinc/whisperkit-coreml/openai_whisper-large-v3-v20240930_turbo")
+        guard FileManager.default.fileExists(atPath: modelFolder.path) else {
+            throw XCTSkip("Model not downloaded; run the app and download it first.")
+        }
+        let fixtureURL = try XCTUnwrap(
+            Bundle(for: Self.self).url(forResource: "transcription-fixture-ptbr", withExtension: "wav")
+        )
+        let file = try AVAudioFile(forReading: fixtureURL)
+        let buffer = try XCTUnwrap(
+            AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))
+        )
+        try file.read(into: buffer)
+        let channel = try XCTUnwrap(buffer.floatChannelData)
+        let samples = Array(UnsafeBufferPointer(start: channel[0], count: Int(buffer.frameLength)))
+        XCTAssertEqual(file.processingFormat.sampleRate, 16000)
+
+        let engine = TranscriptionEngine()
+        try await engine.loadModel(at: modelFolder)
+        let text = try await engine.transcribe(samples, languageCode: "pt")
+        await engine.unloadModel()
+
+        // Fixture says: "Olá, isto é um teste de transcrição local no meu Mac."
+        XCTAssertTrue(text.lowercased().contains("transcri"), "Unexpected transcription: \(text)")
     }
 
     @MainActor
