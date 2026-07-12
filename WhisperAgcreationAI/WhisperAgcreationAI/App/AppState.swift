@@ -19,6 +19,7 @@ final class AppState {
     var languageCode: String = "auto"
     var isModelLoading = false
     var recordingStartedAt: Date?
+    var needsAccessibilityHelp = false
 
     let modelManager: ModelManager
     private let engine: TranscriptionEngine
@@ -206,9 +207,11 @@ final class AppState {
         guard !transcript.isEmpty else { return }
         if TextInjector.inject(transcript) {
             infoMessage = String(localized: "Texto colado no app ativo.")
+            needsAccessibilityHelp = false
         } else {
             TextInjector.requestAccessibilityPermission()
-            errorMessage = String(localized: "Sem permissão de Acessibilidade — o texto ficou no clipboard (⌘V para colar). Habilite em Ajustes → Privacidade e Segurança → Acessibilidade.")
+            errorMessage = String(localized: "Sem permissão de Acessibilidade — o texto ficou no clipboard (⌘V para colar).")
+            needsAccessibilityHelp = true
         }
     }
 

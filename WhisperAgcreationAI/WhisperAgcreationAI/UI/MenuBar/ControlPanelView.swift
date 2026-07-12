@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct ControlPanelView: View {
@@ -138,11 +139,41 @@ struct ControlPanelView: View {
                 .foregroundStyle(.red)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        if appState.needsAccessibilityHelp {
+            accessibilityHelp
+        }
         if let info = appState.infoMessage {
             Text(info)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var accessibilityHelp: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(String(localized: "Se o app não aparecer na lista, clique em “+” no painel e adicione-o pelo caminho copiado abaixo."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                GlassButton(
+                    shape: .pill,
+                    systemImage: "accessibility",
+                    title: String(localized: "Abrir Ajustes")
+                ) {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+                GlassButton(
+                    shape: .pill,
+                    systemImage: "doc.on.doc",
+                    title: String(localized: "Copiar caminho do app")
+                ) {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(Bundle.main.bundlePath, forType: .string)
+                }
+            }
         }
     }
 
