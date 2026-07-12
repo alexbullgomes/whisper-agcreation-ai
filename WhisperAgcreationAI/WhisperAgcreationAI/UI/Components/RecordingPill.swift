@@ -71,7 +71,7 @@ final class RecordingPillWindow {
 
     private func observeMode() {
         withObservationTracking {
-            _ = appState.mode
+            _ = appState.showsPill
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
@@ -83,8 +83,7 @@ final class RecordingPillWindow {
     }
 
     private func refresh() {
-        let visible = appState.mode == .dictating || appState.mode == .processing
-        if visible {
+        if appState.showsPill {
             show()
         } else {
             panel?.orderOut(nil)

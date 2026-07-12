@@ -11,6 +11,13 @@ final class AppState {
         case processing
     }
 
+    /// What happens with the transcript when a recording finishes.
+    enum FinishAction {
+        case showInPanel
+        case injectIntoActiveApp
+        case saveAsNote
+    }
+
     var mode: Mode = .idle
     var audioLevel: Double = 0
     var transcript: String = ""
@@ -22,33 +29,47 @@ final class AppState {
     var needsAccessibilityHelp = false
 
     let modelManager: ModelManager
-    private let engine: TranscriptionEngine
+    let notesStore: NotesStore
+    let engine: TranscriptionEngine
     private let mic: MicCaptureService
     private var hotkeyManager: HotkeyManager?
-    private let logger = Logger(subsystem: "com.agcreation.whisperai", category: "AppState")
+    let logger = Logger(subsystem: "com.agcreation.whisperai", category: "AppState")
 
     private var captureTask: Task<Void, Never>?
     private var audioBuffer: [Float] = []
     private var isTranscribing = false
     private var isModelReadyForUse = false
     private var lastTranscribedCount = 0
-    private var injectOnFinish = false
+    private(set) var finishAction: FinishAction = .showInPanel
+    private(set) var lastRecordingDuration: Duration = .zero
 
     var isRecording: Bool {
         mode == .recordingMeeting || mode == .dictating
     }
 
+    var isQuickNoteActive: Bool {
+        mode == .dictating && finishAction == .saveAsNote
+    }
+
+    // Quick notes are UI-less by spec (§6 Modo 3): red icon + sound only.
+    var showsPill: Bool {
+        (mode == .dictating || mode == .processing) && finishAction != .saveAsNote
+    }
+
     init(
         modelManager: ModelManager = ModelManager(),
+        notesStore: NotesStore = NotesStore(),
         engine: TranscriptionEngine = TranscriptionEngine(),
         mic: MicCaptureService = MicCaptureService()
     ) {
         self.modelManager = modelManager
+        self.notesStore = notesStore
         self.engine = engine
         self.mic = mic
         self.hotkeyManager = HotkeyManager(
             onToggleDictation: { [weak self] in self?.toggleDictationFromHotkey() },
-            onCancelDictation: { [weak self] in self?.cancelDictation() }
+            onToggleQuickNote: { [weak self] in self?.toggleQuickNote() },
+            onCancelRecording: { [weak self] in self?.cancelRecording() }
         )
     }
 
@@ -56,32 +77,44 @@ final class AppState {
 
     /// Popover button: transcript stays in the panel.
     func toggleDictation() {
-        if mode == .dictating {
-            stopLiveTranscription()
-        } else {
-            startLiveTranscription(injectOnFinish: false)
-        }
+        toggle(finishAction: .showInPanel)
     }
 
     /// Global hotkey (⌘M): on finish, pastes the text into the frontmost app.
     func toggleDictationFromHotkey() {
+        toggle(finishAction: .injectIntoActiveApp)
+    }
+
+    /// Nota button or ⌥⇧N: on finish, saves a .md note in the chosen folder.
+    func toggleQuickNote() {
+        if notesStore.folderURL == nil, mode == .idle {
+            notesStore.chooseFolder()
+            guard notesStore.folderURL != nil else {
+                errorMessage = String(localized: "Escolha uma pasta para salvar as notas.")
+                return
+            }
+        }
+        toggle(finishAction: .saveAsNote)
+    }
+
+    /// Esc while recording: stops without pasting or saving anything.
+    func cancelRecording() {
+        guard mode == .dictating else { return }
+        finishAction = .showInPanel
+        stopLiveTranscription()
+    }
+
+    private func toggle(finishAction: FinishAction) {
         if mode == .dictating {
             stopLiveTranscription()
         } else {
-            startLiveTranscription(injectOnFinish: true)
+            startLiveTranscription(finishAction: finishAction)
         }
-    }
-
-    /// Esc while dictating: stops without pasting anywhere.
-    func cancelDictation() {
-        guard mode == .dictating else { return }
-        injectOnFinish = false
-        stopLiveTranscription()
     }
 
     // MARK: - Recording pipeline
 
-    private func startLiveTranscription(injectOnFinish: Bool) {
+    private func startLiveTranscription(finishAction: FinishAction) {
         guard mode == .idle else { return }
         guard case let .ready(modelFolder) = modelManager.state else {
             errorMessage = String(localized: "Baixe o modelo antes de transcrever.")
@@ -93,9 +126,9 @@ final class AppState {
         audioBuffer = []
         lastTranscribedCount = 0
         isModelReadyForUse = false
-        self.injectOnFinish = injectOnFinish
+        self.finishAction = finishAction
         mode = .dictating
-        hotkeyManager?.setDictationActive(true)
+        hotkeyManager?.setRecordingActive(true)
 
         captureTask = Task {
             do {
@@ -122,7 +155,8 @@ final class AppState {
     func stopLiveTranscription() {
         guard mode == .dictating else { return }
         mode = .processing
-        hotkeyManager?.setDictationActive(false)
+        hotkeyManager?.setRecordingActive(false)
+        lastRecordingDuration = .seconds(recordingStartedAt.map { Date().timeIntervalSince($0) } ?? 0)
         Task {
             await mic.stop()
             captureTask?.cancel()
@@ -130,10 +164,7 @@ final class AppState {
             audioLevel = 0
             recordingStartedAt = nil
             await finalTranscription()
-            if injectOnFinish {
-                injectOnFinish = false
-                deliverTranscriptToActiveApp()
-            }
+            finishRecording()
             mode = .idle
         }
     }
@@ -203,29 +234,17 @@ final class AppState {
         }
     }
 
-    private func deliverTranscriptToActiveApp() {
-        guard !transcript.isEmpty else { return }
-        if TextInjector.inject(transcript) {
-            infoMessage = String(localized: "Texto colado no app ativo.")
-            needsAccessibilityHelp = false
-        } else {
-            TextInjector.requestAccessibilityPermission()
-            errorMessage = String(localized: "Sem permissão de Acessibilidade — o texto ficou no clipboard (⌘V para colar).")
-            needsAccessibilityHelp = true
-        }
-    }
-
     private func cleanupCapture() async {
         await mic.stop()
         captureTask = nil
-        hotkeyManager?.setDictationActive(false)
+        hotkeyManager?.setRecordingActive(false)
         mode = .idle
         audioLevel = 0
         recordingStartedAt = nil
-        injectOnFinish = false
+        finishAction = .showInPanel
     }
 
-    private var whisperLanguage: String? {
+    var whisperLanguage: String? {
         languageCode == "auto" ? nil : languageCode
     }
 }

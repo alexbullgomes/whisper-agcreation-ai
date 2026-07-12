@@ -168,7 +168,7 @@ Notas rápidas dispensam timestamps (só frontmatter + texto).
 - **Pronto quando:** falar no mic e ver texto em tempo real.
 
 ### Fase 3 — Notas e ditado
-- [ ] `NotesStore` + `MarkdownFormatter` (Modo 3 completo)
+- [x] `NotesStore` + `MarkdownFormatter` (Modo 3 completo)
 - [x] `HotkeyManager` + `TextInjector` + `RecordingPill` (Modo 2 completo, permissão de Acessibilidade) — antecipado na Fase 2
 - **Pronto quando:** hotkey → falar → texto colado em qualquer app; nota → `.md` na pasta.
 

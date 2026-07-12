@@ -51,12 +51,12 @@ struct ControlPanelView: View {
                 appState.toggleDictation()
             }
             modeButton(
-                systemImage: "note.text",
+                systemImage: appState.isQuickNoteActive ? "stop.fill" : "note.text",
                 title: String(localized: "Nota"),
-                hotkey: "⌥⇧ N",
-                isActive: false
+                hotkey: "⌥⇧N · Esc para",
+                isActive: appState.isQuickNoteActive
             ) {
-                appState.infoMessage = String(localized: "Nota rápida (fala → .md na pasta) chega na Fase 3.")
+                appState.toggleQuickNote()
             }
         }
     }
@@ -110,21 +110,42 @@ struct ControlPanelView: View {
                         .foregroundStyle(.secondary)
                 }
             case .ready:
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(String(localized: "Modelo"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Text(appState.modelManager.displayName)
-                            .font(.callout.weight(.medium))
+                VStack(spacing: 10) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(String(localized: "Modelo"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(appState.modelManager.displayName)
+                                .font(.callout.weight(.medium))
+                        }
+                        Spacer()
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(String(localized: "Idioma"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(languageName)
+                                .font(.callout.weight(.medium))
+                        }
                     }
-                    Spacer()
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(String(localized: "Idioma"))
+                    HStack {
+                        Text(String(localized: "Pasta de notas"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        Text(languageName)
-                            .font(.callout.weight(.medium))
+                        Spacer()
+                        if let folder = appState.notesStore.folderDisplayName {
+                            Button(folder) { appState.notesStore.chooseFolder() }
+                                .buttonStyle(.plain)
+                                .font(.callout.weight(.medium))
+                        } else {
+                            GlassButton(
+                                shape: .pill,
+                                systemImage: "folder.badge.plus",
+                                title: String(localized: "Escolher pasta…")
+                            ) {
+                                appState.notesStore.chooseFolder()
+                            }
+                        }
                     }
                 }
             }
