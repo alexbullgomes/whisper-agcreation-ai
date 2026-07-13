@@ -173,9 +173,9 @@ Notas rápidas dispensam timestamps (só frontmatter + texto).
 - **Pronto quando:** hotkey → falar → texto colado em qualquer app; nota → `.md` na pasta.
 
 ### Fase 4 — Reuniões e arquivos
-- [ ] `SystemAudioService` (ScreenCaptureKit) + `AudioMixer`
-- [ ] Gravação longa com streaming + timestamps + salvamento
-- [ ] Transcrever arquivo local de áudio/vídeo (qualquer formato AVFoundation: mp3, m4a, wav, mp4, mov…) → `.md` com timestamps
+- [x] `SystemAudioService` (ScreenCaptureKit) + `AudioMixer`
+- [x] Gravação longa com streaming + timestamps + salvamento
+- [x] Transcrever arquivo local de áudio/vídeo (qualquer formato AVFoundation: mp3, m4a, wav, mp4, mov…) → `.md` com timestamps
 - **Pronto quando:** call de 30 min do Meet transcrita com todas as vozes; arquivo importado vira `.md`.
 
 ### Fase 5 — Polimento
