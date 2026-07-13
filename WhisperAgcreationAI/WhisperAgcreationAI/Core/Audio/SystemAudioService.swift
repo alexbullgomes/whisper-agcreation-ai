@@ -25,14 +25,13 @@ actor SystemAudioService {
     private var output: StreamOutput?
     private let logger = Logger(subsystem: "com.agcreation.whisperai", category: "SystemAudioService")
 
-    /// Triggers the TCC prompt on first use; false means the user declined.
+    /// Triggers the "Screen & System Audio Recording" TCC prompt on first use;
+    /// false means not (yet) granted — macOS requires an app relaunch after granting.
     static func requestPermission() async -> Bool {
-        do {
-            _ = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+        if CGPreflightScreenCaptureAccess() {
             return true
-        } catch {
-            return false
         }
+        return CGRequestScreenCaptureAccess()
     }
 
     func start() async throws -> AsyncStream<AudioChunk> {

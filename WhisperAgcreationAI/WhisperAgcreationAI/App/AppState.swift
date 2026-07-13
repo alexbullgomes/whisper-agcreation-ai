@@ -27,6 +27,7 @@ final class AppState {
     var isModelLoading = false
     var recordingStartedAt: Date?
     var needsAccessibilityHelp = false
+    var needsScreenCaptureHelp = false
 
     let modelManager: ModelManager
     let notesStore: NotesStore
@@ -39,7 +40,7 @@ final class AppState {
     private var captureTask: Task<Void, Never>?
     private var audioBuffer: [Float] = []
     private var isTranscribing = false
-    private var isModelReadyForUse = false
+    var isModelReadyForUse = false
     private var lastTranscribedCount = 0
     private(set) var finishAction: FinishAction = .showInPanel
     private(set) var lastRecordingDuration: Duration = .zero
@@ -183,7 +184,7 @@ final class AppState {
         }
     }
 
-    private func loadModelInBackground(from folder: URL) {
+    func loadModelInBackground(from folder: URL) {
         guard !isModelLoading, !isModelReadyForUse else { return }
         isModelLoading = true
         Task {
@@ -195,6 +196,8 @@ final class AppState {
                 errorMessage = error.localizedDescription
                 if mode == .dictating {
                     stopLiveTranscription()
+                } else if mode == .recordingMeeting {
+                    await stopMeeting()
                 }
             }
             isModelLoading = false

@@ -5,7 +5,10 @@ import os
 // Fase 4 Etapas B+C — meeting mode: mic + system audio mixed, transcribed in
 // disjoint windows with absolute timestamps, saved as a .md note on stop.
 extension AppState {
-    private var windowSamples: Int { Int(MicCaptureService.sampleRate) * 12 }
+    // Short first window for fast feedback, then longer ones for efficiency.
+    private var windowSamples: Int {
+        Int(MicCaptureService.sampleRate) * (meetingSegments.isEmpty ? 5 : 12)
+    }
 
     func toggleMeeting() {
         if mode == .recordingMeeting {
@@ -38,19 +41,15 @@ extension AppState {
         meetingWindowOffset = 0
         isMeetingTranscribing = false
         meetingUsesSystemAudio = false
+        needsScreenCaptureHelp = false
+        isModelReadyForUse = false
         isInMeetingFlow = true
         mode = .recordingMeeting
         recordingStartedAt = Date()
 
+        // Capture starts immediately; the model loads in parallel (as in dictation).
+        loadModelInBackground(from: modelFolder)
         Task {
-            do {
-                try await engine.loadModel(at: modelFolder)
-            } catch {
-                logger.error("Meeting model load failed: \(error.localizedDescription)")
-                errorMessage = error.localizedDescription
-                await stopMeeting()
-                return
-            }
             await startCapture()
         }
     }
@@ -72,7 +71,8 @@ extension AppState {
                 infoMessage = String(localized: "Falha no áudio do sistema — gravando só o microfone.")
             }
         } else {
-            infoMessage = String(localized: "Sem permissão de áudio do sistema — gravando só o microfone. Habilite em Ajustes → Privacidade e Segurança → Gravação de Tela e Áudio e reabra o app.")
+            infoMessage = String(localized: "Sem permissão de áudio do sistema — gravando só o microfone. Após habilitar, reabra o app.")
+            needsScreenCaptureHelp = true
         }
 
         let micTask = Task {
@@ -111,6 +111,10 @@ extension AppState {
         while isMeetingTranscribing {
             try? await Task.sleep(for: .milliseconds(200))
         }
+        // Waits for a pending model load so a quick start/stop still transcribes.
+        for _ in 0..<120 where !isModelReadyForUse {
+            try? await Task.sleep(for: .milliseconds(500))
+        }
         // Final window: whatever is left, no minimum.
         if let mixed = takeWindow(minSamples: 1) {
             await processWindow(mixed.samples, offset: mixed.offset)
@@ -123,7 +127,9 @@ extension AppState {
     // MARK: - Windowing
 
     private func scheduleWindowIfReady() {
-        guard !isMeetingTranscribing, let window = takeWindow(minSamples: windowSamples) else { return }
+        // Never consume a window before the model can transcribe it.
+        guard isModelReadyForUse, !isMeetingTranscribing,
+              let window = takeWindow(minSamples: windowSamples) else { return }
         isMeetingTranscribing = true
         Task {
             await processWindow(window.samples, offset: window.offset)

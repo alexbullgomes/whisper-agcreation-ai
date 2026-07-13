@@ -10,12 +10,12 @@ struct ControlPanelView: View {
                 meetingCard
                 modeButtons
                 fileTranscriptionPill
-                if appState.mode == .dictating || appState.mode == .processing || !appState.transcript.isEmpty {
+                if appState.isRecording || appState.mode == .processing || !appState.transcript.isEmpty {
                     TranscriptCard()
                 }
                 AudioLevelBar(level: appState.audioLevel)
                 statusCard
-                messages
+                StatusMessages()
                 settingsPill
             }
         }
@@ -177,52 +177,6 @@ struct ControlPanelView: View {
                             }
                         }
                     }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var messages: some View {
-        if let error = appState.errorMessage {
-            Text(error)
-                .font(.caption)
-                .foregroundStyle(.red)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        if appState.needsAccessibilityHelp {
-            accessibilityHelp
-        }
-        if let info = appState.infoMessage {
-            Text(info)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private var accessibilityHelp: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(String(localized: "Se o app não aparecer na lista, clique em “+” no painel e adicione-o pelo caminho copiado abaixo."))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            HStack(spacing: 8) {
-                GlassButton(
-                    shape: .pill,
-                    systemImage: "accessibility",
-                    title: String(localized: "Abrir Ajustes")
-                ) {
-                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-                        NSWorkspace.shared.open(url)
-                    }
-                }
-                GlassButton(
-                    shape: .pill,
-                    systemImage: "doc.on.doc",
-                    title: String(localized: "Copiar caminho do app")
-                ) {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(Bundle.main.bundlePath, forType: .string)
                 }
             }
         }
