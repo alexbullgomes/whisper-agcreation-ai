@@ -53,7 +53,6 @@ final class AppState {
     var meetingWindowOffset: TimeInterval = 0
     var meetingUsesSystemAudio = false
     var isMeetingTranscribing = false
-    var isInMeetingFlow = false
 
     var isRecording: Bool {
         mode == .recordingMeeting || mode == .dictating
@@ -63,10 +62,9 @@ final class AppState {
         mode == .dictating && finishAction == .saveAsNote
     }
 
-    // Quick notes are UI-less by spec (§6 Modo 3): red icon + sound only.
-    // Meetings show their transcript in the popover, not the floating pill.
+    // Every recording flow shows the floating live-transcript pill (§6).
     var showsPill: Bool {
-        (mode == .dictating || mode == .processing) && finishAction != .saveAsNote && !isInMeetingFlow
+        isRecording || mode == .processing
     }
 
     init(

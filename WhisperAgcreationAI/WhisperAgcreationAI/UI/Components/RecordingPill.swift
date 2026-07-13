@@ -17,7 +17,7 @@ struct RecordingPillView: View {
                 .foregroundStyle(appState.transcript.isEmpty ? .secondary : .primary)
                 .lineLimit(3, reservesSpace: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(String(localized: "Esc cancela · ⌘M transcreve e cola"))
+            Text(footerHint)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
@@ -43,6 +43,16 @@ struct RecordingPillView: View {
             Text(String(localized: "● Gravando"))
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.red)
+        }
+    }
+
+    private var footerHint: String {
+        if appState.mode == .recordingMeeting {
+            String(localized: "Pare pelo botão do painel")
+        } else if appState.finishAction == .saveAsNote {
+            String(localized: "Esc cancela · ⌥⇧N salva a nota")
+        } else {
+            String(localized: "Esc cancela · ⌘M transcreve e cola")
         }
     }
 

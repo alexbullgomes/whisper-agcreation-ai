@@ -43,7 +43,6 @@ extension AppState {
         meetingUsesSystemAudio = false
         needsScreenCaptureHelp = false
         isModelReadyForUse = false
-        isInMeetingFlow = true
         mode = .recordingMeeting
         recordingStartedAt = Date()
 
@@ -120,7 +119,6 @@ extension AppState {
             await processWindow(mixed.samples, offset: mixed.offset)
         }
         saveMeeting(startDate: startDate, duration: duration)
-        isInMeetingFlow = false
         mode = .idle
     }
 
