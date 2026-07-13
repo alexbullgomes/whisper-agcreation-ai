@@ -10,12 +10,12 @@ struct ControlPanelView: View {
                 meetingCard
                 modeButtons
                 fileTranscriptionPill
-                if appState.mode == .dictating || appState.mode == .processing || !appState.transcript.isEmpty {
+                if appState.isRecording || appState.mode == .processing || !appState.transcript.isEmpty {
                     TranscriptCard()
                 }
                 AudioLevelBar(level: appState.audioLevel)
                 statusCard
-                messages
+                StatusMessages()
                 settingsPill
             }
         }
@@ -29,15 +29,34 @@ struct ControlPanelView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(String(localized: "Gravar Reunião"))
                         .font(.headline)
-                    Text(Duration.zero.formatted(.time(pattern: .minuteSecond)))
-                        .font(.title3.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                    meetingTimer
                 }
                 Spacer()
-                GlassButton(shape: .circle, systemImage: "record.circle", tint: .red) {
-                    appState.infoMessage = String(localized: "Gravação de reuniões (mic + áudio do sistema) chega na Fase 4.")
+                GlassButton(
+                    shape: .circle,
+                    systemImage: appState.mode == .recordingMeeting ? "stop.fill" : "record.circle",
+                    tint: .red
+                ) {
+                    appState.toggleMeeting()
                 }
+                .disabled(appState.mode == .dictating || appState.mode == .processing)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var meetingTimer: some View {
+        if appState.mode == .recordingMeeting, let start = appState.recordingStartedAt {
+            TimelineView(.periodic(from: start, by: 1)) { context in
+                let seconds = Int(context.date.timeIntervalSince(start))
+                Text(String(format: "%d:%02d", seconds / 60, seconds % 60))
+                    .font(.title3.monospacedDigit())
+                    .foregroundStyle(.red)
+            }
+        } else {
+            Text(Duration.zero.formatted(.time(pattern: .minuteSecond)))
+                .font(.title3.monospacedDigit())
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -158,52 +177,6 @@ struct ControlPanelView: View {
                             }
                         }
                     }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var messages: some View {
-        if let error = appState.errorMessage {
-            Text(error)
-                .font(.caption)
-                .foregroundStyle(.red)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        if appState.needsAccessibilityHelp {
-            accessibilityHelp
-        }
-        if let info = appState.infoMessage {
-            Text(info)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private var accessibilityHelp: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(String(localized: "Se o app não aparecer na lista, clique em “+” no painel e adicione-o pelo caminho copiado abaixo."))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            HStack(spacing: 8) {
-                GlassButton(
-                    shape: .pill,
-                    systemImage: "accessibility",
-                    title: String(localized: "Abrir Ajustes")
-                ) {
-                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-                        NSWorkspace.shared.open(url)
-                    }
-                }
-                GlassButton(
-                    shape: .pill,
-                    systemImage: "doc.on.doc",
-                    title: String(localized: "Copiar caminho do app")
-                ) {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(Bundle.main.bundlePath, forType: .string)
                 }
             }
         }

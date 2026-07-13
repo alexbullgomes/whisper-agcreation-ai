@@ -89,13 +89,13 @@ WhisperAgcreationAI/
 ## 6. Os 3 modos de uso
 
 ### Modo 1 — Reunião
-Botão no popover (ou hotkey) → `AudioMixer` captura **mic + áudio do sistema** (todos os participantes de Zoom/Meet/Teams) → transcrição em streaming no popover → ao parar, salva `.md` com timestamps por bloco de fala. Resumo por IA fica **fora do app** (o `.md` é levado ao Claude manualmente).
+Botão no popover (ou hotkey) → `AudioMixer` captura **mic + áudio do sistema** (todos os participantes de Zoom/Meet/Teams) → transcrição em streaming no popover e no pill flutuante → ao parar, salva `.md` com timestamps por bloco de fala. Resumo por IA fica **fora do app** (o `.md` é levado ao Claude manualmente).
 
 ### Modo 2 — Ditado global
 Hotkey (padrão `⌘ + M`, configurável; `Esc` cancela durante a gravação) → pill Liquid Glass indica escuta → parar → transcreve → `TextInjector` cola no campo ativo: salva clipboard, injeta texto, simula ⌘V, restaura clipboard (~200ms). Requer permissão de Acessibilidade.
 
 ### Modo 3 — Nota rápida (segundo cérebro)
-Hotkey (padrão `⌥⇧ + N`) → grava, transcreve e salva `.md` direto na pasta — sem UI. Feedback: som sutil + ícone da menu bar.
+Hotkey (padrão `⌥⇧ + N`) → grava (pill flutuante mostra a transcrição ao vivo), transcreve e salva `.md` direto na pasta. Feedback: som sutil + ícone da menu bar.
 
 ## 7. Formato dos arquivos Markdown
 
@@ -173,9 +173,9 @@ Notas rápidas dispensam timestamps (só frontmatter + texto).
 - **Pronto quando:** hotkey → falar → texto colado em qualquer app; nota → `.md` na pasta.
 
 ### Fase 4 — Reuniões e arquivos
-- [ ] `SystemAudioService` (ScreenCaptureKit) + `AudioMixer`
-- [ ] Gravação longa com streaming + timestamps + salvamento
-- [ ] Transcrever arquivo local de áudio/vídeo (qualquer formato AVFoundation: mp3, m4a, wav, mp4, mov…) → `.md` com timestamps
+- [x] `SystemAudioService` (ScreenCaptureKit) + `AudioMixer`
+- [x] Gravação longa com streaming + timestamps + salvamento
+- [x] Transcrever arquivo local de áudio/vídeo (qualquer formato AVFoundation: mp3, m4a, wav, mp4, mov…) → `.md` com timestamps
 - **Pronto quando:** call de 30 min do Meet transcrita com todas as vozes; arquivo importado vira `.md`.
 
 ### Fase 5 — Polimento

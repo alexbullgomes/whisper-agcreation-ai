@@ -27,21 +27,32 @@ final class AppState {
     var isModelLoading = false
     var recordingStartedAt: Date?
     var needsAccessibilityHelp = false
+    var needsScreenCaptureHelp = false
 
     let modelManager: ModelManager
     let notesStore: NotesStore
     let engine: TranscriptionEngine
-    private let mic: MicCaptureService
+    let mic: MicCaptureService
+    let systemAudio: SystemAudioService
     private var hotkeyManager: HotkeyManager?
     let logger = Logger(subsystem: "com.agcreation.whisperai", category: "AppState")
 
     private var captureTask: Task<Void, Never>?
     private var audioBuffer: [Float] = []
     private var isTranscribing = false
-    private var isModelReadyForUse = false
+    var isModelReadyForUse = false
     private var lastTranscribedCount = 0
     private(set) var finishAction: FinishAction = .showInPanel
     private(set) var lastRecordingDuration: Duration = .zero
+
+    // Meeting mode (Fase 4) — see AppState+Meeting.swift.
+    var meetingTasks: [Task<Void, Never>] = []
+    var micRaw: [Float] = []
+    var systemRaw: [Float] = []
+    var meetingSegments: [(start: TimeInterval, text: String)] = []
+    var meetingWindowOffset: TimeInterval = 0
+    var meetingUsesSystemAudio = false
+    var isMeetingTranscribing = false
 
     var isRecording: Bool {
         mode == .recordingMeeting || mode == .dictating
@@ -51,21 +62,23 @@ final class AppState {
         mode == .dictating && finishAction == .saveAsNote
     }
 
-    // Quick notes are UI-less by spec (§6 Modo 3): red icon + sound only.
+    // Every recording flow shows the floating live-transcript pill (§6).
     var showsPill: Bool {
-        (mode == .dictating || mode == .processing) && finishAction != .saveAsNote
+        isRecording || mode == .processing
     }
 
     init(
         modelManager: ModelManager = ModelManager(),
         notesStore: NotesStore = NotesStore(),
         engine: TranscriptionEngine = TranscriptionEngine(),
-        mic: MicCaptureService = MicCaptureService()
+        mic: MicCaptureService = MicCaptureService(),
+        systemAudio: SystemAudioService = SystemAudioService()
     ) {
         self.modelManager = modelManager
         self.notesStore = notesStore
         self.engine = engine
         self.mic = mic
+        self.systemAudio = systemAudio
         self.hotkeyManager = HotkeyManager(
             onToggleDictation: { [weak self] in self?.toggleDictationFromHotkey() },
             onToggleQuickNote: { [weak self] in self?.toggleQuickNote() },
@@ -169,7 +182,7 @@ final class AppState {
         }
     }
 
-    private func loadModelInBackground(from folder: URL) {
+    func loadModelInBackground(from folder: URL) {
         guard !isModelLoading, !isModelReadyForUse else { return }
         isModelLoading = true
         Task {
@@ -181,6 +194,8 @@ final class AppState {
                 errorMessage = error.localizedDescription
                 if mode == .dictating {
                     stopLiveTranscription()
+                } else if mode == .recordingMeeting {
+                    await stopMeeting()
                 }
             }
             isModelLoading = false
