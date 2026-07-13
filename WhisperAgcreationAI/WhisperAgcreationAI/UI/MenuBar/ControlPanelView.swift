@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ControlPanelView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         GlassEffectContainer(spacing: 12) {
@@ -196,7 +197,8 @@ struct ControlPanelView: View {
             systemImage: "gearshape.fill",
             title: String(localized: "Configurações")
         ) {
-            appState.infoMessage = String(localized: "Ajustes (pasta de notas, modelo, atalhos, idioma) chegam na Fase 5.")
+            NSApp.activate(ignoringOtherApps: true)
+            openSettings()
         }
     }
 }

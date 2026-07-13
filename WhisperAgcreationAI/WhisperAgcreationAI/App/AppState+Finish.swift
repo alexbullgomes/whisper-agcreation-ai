@@ -44,7 +44,7 @@ extension AppState {
         do {
             try notesStore.save(markdown: document, filename: filename)
             infoMessage = String(localized: "Nota salva: \(filename)")
-            NSSound(named: "Pop")?.play()
+            playFeedback("Pop")
         } catch {
             logger.error("Note save failed: \(error.localizedDescription)")
             errorMessage = error.localizedDescription

@@ -43,6 +43,7 @@ extension AppState {
         meetingUsesSystemAudio = false
         needsScreenCaptureHelp = false
         isModelReadyForUse = false
+        cancelScheduledModelUnload()
         mode = .recordingMeeting
         recordingStartedAt = Date()
 
@@ -120,6 +121,7 @@ extension AppState {
         }
         saveMeeting(startDate: startDate, duration: duration)
         mode = .idle
+        scheduleModelUnload()
     }
 
     // MARK: - Windowing
@@ -192,7 +194,7 @@ extension AppState {
         do {
             try notesStore.save(markdown: document, filename: filename)
             infoMessage = String(localized: "Reunião salva: \(filename)")
-            NSSound(named: "Glass")?.play()
+            playFeedback("Glass")
         } catch {
             logger.error("Meeting save failed: \(error.localizedDescription)")
             errorMessage = error.localizedDescription

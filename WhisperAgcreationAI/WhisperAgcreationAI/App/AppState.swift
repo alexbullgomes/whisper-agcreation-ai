@@ -23,7 +23,12 @@ final class AppState {
     var transcript: String = ""
     var errorMessage: String?
     var infoMessage: String?
-    var languageCode: String = "auto"
+    var languageCode: String = "auto" {
+        didSet { UserDefaults.standard.set(languageCode, forKey: "languageCode") }
+    }
+    var soundFeedbackEnabled = true {
+        didSet { UserDefaults.standard.set(soundFeedbackEnabled, forKey: "soundFeedbackEnabled") }
+    }
     var isModelLoading = false
     var recordingStartedAt: Date?
     var needsAccessibilityHelp = false
@@ -38,6 +43,7 @@ final class AppState {
     let logger = Logger(subsystem: "com.agcreation.whisperai", category: "AppState")
 
     private var captureTask: Task<Void, Never>?
+    var modelUnloadTask: Task<Void, Never>?
     private var audioBuffer: [Float] = []
     private var isTranscribing = false
     var isModelReadyForUse = false
@@ -79,6 +85,8 @@ final class AppState {
         self.engine = engine
         self.mic = mic
         self.systemAudio = systemAudio
+        self.languageCode = UserDefaults.standard.string(forKey: "languageCode") ?? "auto"
+        self.soundFeedbackEnabled = UserDefaults.standard.object(forKey: "soundFeedbackEnabled") as? Bool ?? true
         self.hotkeyManager = HotkeyManager(
             onToggleDictation: { [weak self] in self?.toggleDictationFromHotkey() },
             onToggleQuickNote: { [weak self] in self?.toggleQuickNote() },
@@ -140,6 +148,7 @@ final class AppState {
         lastTranscribedCount = 0
         isModelReadyForUse = false
         self.finishAction = finishAction
+        cancelScheduledModelUnload()
         mode = .dictating
         hotkeyManager?.setRecordingActive(true)
 
@@ -179,6 +188,7 @@ final class AppState {
             await finalTranscription()
             finishRecording()
             mode = .idle
+            scheduleModelUnload()
         }
     }
 
@@ -257,6 +267,7 @@ final class AppState {
         audioLevel = 0
         recordingStartedAt = nil
         finishAction = .showInPanel
+        scheduleModelUnload()
     }
 
     var whisperLanguage: String? {

@@ -19,5 +19,10 @@ struct WhisperAgcreationAIApp: App {
             MenuBarIcon(mode: appState.mode)
         }
         .menuBarExtraStyle(.window)
+
+        Settings {
+            SettingsView()
+                .environment(appState)
+        }
     }
 }

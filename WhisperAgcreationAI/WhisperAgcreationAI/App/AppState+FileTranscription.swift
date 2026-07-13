@@ -31,6 +31,7 @@ extension AppState {
 
         errorMessage = nil
         transcript = ""
+        cancelScheduledModelUnload()
         mode = .processing
         infoMessage = String(localized: "Transcrevendo \(url.lastPathComponent)…")
 
@@ -47,12 +48,13 @@ extension AppState {
                 let filename = try saveFileTranscription(segments: segments, sourceName: url.lastPathComponent, sampleCount: samples.count)
                 transcript = segments.map(\.text).joined(separator: " ")
                 infoMessage = String(localized: "Transcrição salva: \(filename)")
-                NSSound(named: "Pop")?.play()
+                playFeedback("Pop")
             } catch {
                 logger.error("File transcription failed: \(error.localizedDescription)")
                 errorMessage = error.localizedDescription
             }
             mode = .idle
+            scheduleModelUnload()
         }
     }
 
