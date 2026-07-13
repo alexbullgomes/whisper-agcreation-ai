@@ -31,7 +31,8 @@ final class AppState {
     let modelManager: ModelManager
     let notesStore: NotesStore
     let engine: TranscriptionEngine
-    private let mic: MicCaptureService
+    let mic: MicCaptureService
+    let systemAudio: SystemAudioService
     private var hotkeyManager: HotkeyManager?
     let logger = Logger(subsystem: "com.agcreation.whisperai", category: "AppState")
 
@@ -43,6 +44,16 @@ final class AppState {
     private(set) var finishAction: FinishAction = .showInPanel
     private(set) var lastRecordingDuration: Duration = .zero
 
+    // Meeting mode (Fase 4) — see AppState+Meeting.swift.
+    var meetingTasks: [Task<Void, Never>] = []
+    var micRaw: [Float] = []
+    var systemRaw: [Float] = []
+    var meetingSegments: [(start: TimeInterval, text: String)] = []
+    var meetingWindowOffset: TimeInterval = 0
+    var meetingUsesSystemAudio = false
+    var isMeetingTranscribing = false
+    var isInMeetingFlow = false
+
     var isRecording: Bool {
         mode == .recordingMeeting || mode == .dictating
     }
@@ -52,20 +63,23 @@ final class AppState {
     }
 
     // Quick notes are UI-less by spec (§6 Modo 3): red icon + sound only.
+    // Meetings show their transcript in the popover, not the floating pill.
     var showsPill: Bool {
-        (mode == .dictating || mode == .processing) && finishAction != .saveAsNote
+        (mode == .dictating || mode == .processing) && finishAction != .saveAsNote && !isInMeetingFlow
     }
 
     init(
         modelManager: ModelManager = ModelManager(),
         notesStore: NotesStore = NotesStore(),
         engine: TranscriptionEngine = TranscriptionEngine(),
-        mic: MicCaptureService = MicCaptureService()
+        mic: MicCaptureService = MicCaptureService(),
+        systemAudio: SystemAudioService = SystemAudioService()
     ) {
         self.modelManager = modelManager
         self.notesStore = notesStore
         self.engine = engine
         self.mic = mic
+        self.systemAudio = systemAudio
         self.hotkeyManager = HotkeyManager(
             onToggleDictation: { [weak self] in self?.toggleDictationFromHotkey() },
             onToggleQuickNote: { [weak self] in self?.toggleQuickNote() },

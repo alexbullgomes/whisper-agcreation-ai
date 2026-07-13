@@ -29,15 +29,34 @@ struct ControlPanelView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(String(localized: "Gravar Reunião"))
                         .font(.headline)
-                    Text(Duration.zero.formatted(.time(pattern: .minuteSecond)))
-                        .font(.title3.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                    meetingTimer
                 }
                 Spacer()
-                GlassButton(shape: .circle, systemImage: "record.circle", tint: .red) {
-                    appState.infoMessage = String(localized: "Gravação de reuniões (mic + áudio do sistema) chega na Fase 4.")
+                GlassButton(
+                    shape: .circle,
+                    systemImage: appState.mode == .recordingMeeting ? "stop.fill" : "record.circle",
+                    tint: .red
+                ) {
+                    appState.toggleMeeting()
                 }
+                .disabled(appState.mode == .dictating || appState.mode == .processing)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var meetingTimer: some View {
+        if appState.mode == .recordingMeeting, let start = appState.recordingStartedAt {
+            TimelineView(.periodic(from: start, by: 1)) { context in
+                let seconds = Int(context.date.timeIntervalSince(start))
+                Text(String(format: "%d:%02d", seconds / 60, seconds % 60))
+                    .font(.title3.monospacedDigit())
+                    .foregroundStyle(.red)
+            }
+        } else {
+            Text(Duration.zero.formatted(.time(pattern: .minuteSecond)))
+                .font(.title3.monospacedDigit())
+                .foregroundStyle(.secondary)
         }
     }
 
