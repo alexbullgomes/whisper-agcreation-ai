@@ -9,6 +9,7 @@ struct ControlPanelView: View {
             VStack(spacing: 12) {
                 meetingCard
                 modeButtons
+                fileTranscriptionPill
                 if appState.mode == .dictating || appState.mode == .processing || !appState.transcript.isEmpty {
                     TranscriptCard()
                 }
@@ -82,6 +83,16 @@ struct ControlPanelView: View {
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private var fileTranscriptionPill: some View {
+        GlassButton(
+            shape: .pill,
+            systemImage: "waveform.circle",
+            title: String(localized: "Transcrever arquivo…")
+        ) {
+            appState.transcribeMediaFile()
+        }
     }
 
     private var statusCard: some View {

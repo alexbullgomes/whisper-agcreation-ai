@@ -104,7 +104,7 @@ Nome: `YYYY-MM-DD-HHmm-<tipo>.md` (ex.: `2026-07-11-1432-reuniao.md`)
 ```markdown
 ---
 data: 2026-07-11 14:32
-tipo: reuniao | nota | ditado
+tipo: reuniao | nota | ditado | arquivo
 duracao: 32m14s
 modelo: large-v3-turbo
 tags: []
