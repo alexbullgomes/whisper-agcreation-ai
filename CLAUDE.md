@@ -179,9 +179,10 @@ Notas rápidas dispensam timestamps (só frontmatter + texto).
 - **Pronto quando:** call de 30 min do Meet transcrita com todas as vozes; arquivo importado vira `.md`.
 
 ### Fase 5 — Polimento
-- [ ] Settings completo (pasta, modelo, hotkeys, idioma)
-- [ ] Launch at login (`SMAppService`), sons de feedback, animações do glass
-- [ ] Instruments: CPU ocioso < 1%; modelo descarregado após ~5 min sem uso
+- [x] Settings completo (pasta, modelo, hotkeys, idioma)
+- [x] Launch at login (`SMAppService`), sons de feedback, animações do glass
+- [x] Modelo descarregado após ~5 min sem uso
+- [ ] Instruments: CPU ocioso < 1% (medição manual no Instruments pendente)
 
 ## 13. Fora do escopo (v1)
 
